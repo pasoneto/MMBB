@@ -255,6 +255,91 @@
 	  button_label: singing["selectThis"][lang],
 	}
 
+  // Microphone check before initializeMic (2026-11-09). The jsPsych
+  // initialize-microphone plugin asks for permission before it draws anything
+  // and has no error handling: if the browser refuses (permission blocked, link
+  // opened inside WhatsApp/Facebook/email, no microphone) the page stays blank
+  // right after the "Is someone helping you?" question. This trial asks first,
+  // explains what went wrong and offers Try again / Home. Data: one row with
+  // stimulus "mic_check", mic_check = "ok" | "home", mic_errors = error names.
+  var micCheckText = {
+    waiting:  {eng: "Waiting for access to the microphone…<br><br>If your browser asks for permission, choose <b>Allow</b>.",
+               fi:  "Odotetaan lupaa käyttää mikrofonia…<br><br>Jos selain kysyy lupaa, valitse <b>Salli</b>."},
+    slow:     {eng: "Still waiting for the microphone.<br><br>If you did not see a question about the microphone, press <b>Try again</b>.",
+               fi:  "Odotetaan yhä mikrofonia.<br><br>Jos et nähnyt kysymystä mikrofonin käytöstä, paina <b>Yritä uudelleen</b>."},
+    noApi:    {eng: "This browser does not allow recording with the microphone. This often happens when the link is opened inside another app (for example WhatsApp, Facebook, Instagram or an email app).<br><br>Please open the link in <b>Safari</b> (iPhone/iPad) or <b>Chrome</b> (Android).",
+               fi:  "Tämä selain ei salli äänittämistä mikrofonilla. Näin käy usein, kun linkki avataan toisen sovelluksen sisällä (esimerkiksi WhatsApp, Facebook, Instagram tai sähköpostisovellus).<br><br>Avaa linkki <b>Safari</b>-selaimessa (iPhone/iPad) tai <b>Chrome</b>-selaimessa (Android)."},
+    denied:   {eng: "Access to the microphone was blocked, so the singing task cannot start.<br><br>Allow the microphone for this website: tap the icon at the left of the address bar (a lock, or <b>aA</b> on iPhone), turn on <b>Microphone</b>, then press <b>Try again</b>.<br><br>If it still does not work, press <b>Home</b> and start the singing task again.",
+               fi:  "Mikrofonin käyttö estettiin, joten laulutehtävä ei voi alkaa.<br><br>Salli mikrofoni tälle sivustolle: napauta osoiterivin vasemmalla puolella olevaa kuvaketta (lukko, tai iPhonessa <b>aA</b>), laita <b>Mikrofoni</b> päälle ja paina <b>Yritä uudelleen</b>.<br><br>Jos se ei vieläkään toimi, paina <b>Alku</b> ja aloita laulutehtävä uudelleen."},
+    notFound: {eng: "No microphone was found. Please use a phone or tablet, or connect a microphone, and press <b>Try again</b>.",
+               fi:  "Mikrofonia ei löytynyt. Käytä puhelinta tai tablettia tai liitä mikrofoni ja paina <b>Yritä uudelleen</b>."},
+    busy:     {eng: "The microphone is being used by another app (for example a phone or video call). Close that app and press <b>Try again</b>.",
+               fi:  "Toinen sovellus käyttää mikrofonia (esimerkiksi puhelu tai videopuhelu). Sulje se ja paina <b>Yritä uudelleen</b>."},
+    other:    {eng: "The microphone could not be started. Press <b>Try again</b>.<br><br>If this keeps happening, open the link in <b>Safari</b> (iPhone/iPad) or <b>Chrome</b> (Android).",
+               fi:  "Mikrofonia ei saatu käyttöön. Paina <b>Yritä uudelleen</b>.<br><br>Jos näin käy uudelleen, avaa linkki <b>Safari</b>-selaimessa (iPhone/iPad) tai <b>Chrome</b>-selaimessa (Android)."},
+    tryAgain: {eng: "Try again", fi: "Yritä uudelleen"},
+  };
+  function micT(key){ return micCheckText[key][lang] || micCheckText[key]["eng"]; }
+
+  var micCheck = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: "<div id='micCheckMessage'></div><div id='micCheckButtons' style='display:none; flex-direction:column; gap:12px; margin-top:24px;'>" +
+              "<button class='jspsych-btn' id='micCheckRetry' style='background:purple; width:100%;'>" + micT("tryAgain") + "</button>" +
+              "<button class='jspsych-btn' id='micCheckHome' style='width:100%;'>" + buttons["home"][lang] + "</button></div>",
+    choices: [],
+    on_load: function(){
+      var msg = document.getElementById("micCheckMessage");
+      var btns = document.getElementById("micCheckButtons");
+      var errors = [];
+      var pending = false;
+      var slowTimer = null;
+      var done = false;
+      var apiAvailable = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+      function showProblem(key){
+        msg.innerHTML = micT(key);
+        btns.style.display = "flex";
+      }
+      function finish(outcome){
+        if (done) return;
+        done = true;
+        clearTimeout(slowTimer);
+        jsPsych.finishTrial({stimulus: "mic_check", mic_check: outcome, mic_errors: errors.join(";"), mic_api_available: apiAvailable});
+      }
+      function attempt(){
+        if (pending || done) return;
+        if (!apiAvailable) { errors.push("NoMediaDevices"); showProblem("noApi"); return; }
+        pending = true;
+        msg.innerHTML = micT("waiting");
+        btns.style.display = "none";
+        clearTimeout(slowTimer);
+        slowTimer = setTimeout(function(){ if (pending) showProblem("slow"); }, 10000);
+        navigator.mediaDevices.getUserMedia({audio: true, video: false}).then(function(stream){
+          pending = false;
+          stream.getTracks().forEach(function(t){ t.stop(); });
+          finish("ok");
+        }).catch(function(err){
+          pending = false;
+          clearTimeout(slowTimer);
+          var name = (err && err.name) ? err.name : "UnknownError";
+          errors.push(name);
+          console.log("mic check failed: " + name, err);
+          if (name == "NotAllowedError" || name == "PermissionDeniedError" || name == "SecurityError") showProblem("denied");
+          else if (name == "NotFoundError" || name == "DevicesNotFoundError" || name == "OverconstrainedError") showProblem("notFound");
+          else if (name == "NotReadableError" || name == "TrackStartError" || name == "AbortError") showProblem("busy");
+          else showProblem("other");
+        });
+      }
+
+      document.getElementById("micCheckRetry").addEventListener("click", attempt);
+      document.getElementById("micCheckHome").addEventListener("click", function(){
+        finish("home");
+        jatos.endStudyAndRedirect('https://mmbb.ltdk.helsinki.fi/publix/2zUqwTbq1lS?lang=' + lang + "&user=" + userID + "&studyID=" + studyID);
+      });
+      attempt();
+    }
+  };
+
 	var testrecord1 = {
 		// record audio portion start
 		type: jsPsychHtmlButtonResponse,
@@ -1217,7 +1302,7 @@
 
 		jatos.addAbortButton();
     if(studyID=="lukilapsi"){
-		  var timeline=[agreement1, agreement2, instruction0, generalInstructions, initializeMic, testrecord1, loop_record2, testrecord3,voicesel1,voicesel2,voicesel3,voicesel4short];
+		  var timeline=[agreement1, agreement2, instruction0, generalInstructions, micCheck, initializeMic, testrecord1, loop_record2, testrecord3,voicesel1,voicesel2,voicesel3,voicesel4short];
     } else if(studyID=="m8"){
       // For m8: bypass agreements and voice selection, auto-set to child (Female) + middle (Mid)
       voicetype = "Female";
@@ -1228,9 +1313,9 @@
       low_fi.src="./songs/singing/PaljonOnneaVaan/Female/Low.mp3";
       mid_fi.src="./songs/singing/PaljonOnneaVaan/Female/Mid.mp3";
       high_fi.src="./songs/singing/PaljonOnneaVaan/Female/High.mp3";
-      var timeline=[instruction0, generalInstructions, initializeMic, testrecord1, loop_record2, testrecord3,voicesel1];
+      var timeline=[instruction0, generalInstructions, micCheck, initializeMic, testrecord1, loop_record2, testrecord3,voicesel1];
     } else {
-		  var timeline=[agreement1, agreement2, instruction0, generalInstructions, initializeMic, testrecord1, loop_record2, testrecord3,voicesel1,voicesel2,voicesel3,voicesel4];
+		  var timeline=[agreement1, agreement2, instruction0, generalInstructions, micCheck, initializeMic, testrecord1, loop_record2, testrecord3,voicesel1,voicesel2,voicesel3,voicesel4];
     }
 
 	// tone and tonerep by chance
