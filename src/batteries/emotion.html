@@ -68,7 +68,7 @@
                     var finalData = jsPsych.data.get()
 
                     allowRefresh();
-                    var urlRedirect = studyLinks['chooseBatteryLink'] + "?user=" + userID + "&lang=" + lang + "&Emotion=done" + "&studyID=" + studyID;
+                    var urlRedirect = studyLinks['chooseBatteryLink'] + "?user=" + userID + "&lang=" + lang + "&Emotion=done" + "&studyID=" + studyID + '&uniqueID=' + uniqueID;
                     jatos.endStudyAndRedirect(urlRedirect, finalData)
 
                     //jatos.endStudyAndRedirect("https://mmbb.ltdk.helsinki.fi/publix/oLzabocUoB1?lang=eng", finalData) //simuBack
@@ -77,6 +77,7 @@
             });
 
             window.userID = jatos.urlQueryParameters.user
+            window.uniqueID = jatos.urlQueryParameters.uniqueID
             window.studyID = jatos.urlQueryParameters.studyID
             if (window.studyID == undefined) {
                 window.studyID = "main"
@@ -3433,10 +3434,6 @@
                 //choices: ["a"], //simuBack
                 trial_duration: 2000,
                 stimulus: '',
-                on_start: function() {
-                    var cookieExpires = (new Date(Date.now() + 86400 * 1000)).toUTCString();
-                    document.cookie = "Emotion=done;" + " expires=" + cookieExpires + "; path=/"
-                }
             };
 
             var qAge = {

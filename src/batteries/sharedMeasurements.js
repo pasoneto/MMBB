@@ -432,10 +432,6 @@ function generateSharedMeasurementsTimeline(lang, version){
     choices: [],
     trial_duration: 2000,
     stimulus: '',
-    on_start: function(){
-      var cookieExpires = (new Date(Date.now()+ 86400*1000)).toUTCString();
-      document.cookie = "SharedMeasures=done;" + " expires=" + cookieExpires + "; path=/"
-    }
   };
 
   var timelineBasic = [agreement1, agreement2, frontPageShared, yearBirth, countryFrom, genderSurvey, otherGender, educationSurvey, otherEducation, languageSpoken1, languageSpoken2]

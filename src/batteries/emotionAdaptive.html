@@ -744,10 +744,6 @@
         //choices: ["a"], //simuBack
         trial_duration: 2000,
         stimulus: '',
-        on_start: function(){
-          var cookieExpires = (new Date(Date.now()+ 86400*1000)).toUTCString();
-          document.cookie = "Emotion=done;" + " expires=" + cookieExpires + "; path=/"
-        }
       };
 
       var qAge = {
