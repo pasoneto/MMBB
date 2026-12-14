@@ -70,5 +70,8 @@ var studyIDtasks = {
   },
   "musicotas": {"timeline": ["Movement", "Singing", "EmotionAdaptive", "EmotionAdaptive2", "Rhythm", "MBEMA", "SharedMeasures"],
            "version": "full"
+  },
+  "isoharkka27": {"timeline": ["Emotion", "MBEMA"],
+          "version": "full"
   }
 }
